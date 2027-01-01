@@ -6,9 +6,15 @@ description = "A protocol for trees stored as flat arrays: implement the traits 
 license = "Apache-2.0"
 repository = "https://github.com/tagkyon/lintree"
 
+[features]
+# The queries by line and column of a source: the node above or below an offset.
+visual_queries = ["dep:line-index"]
+
 [dependencies]
-line-index = "0.1.2"
-unicode-segmentation = "1.13.2"
+line-index = { version = "0.1.2", optional = true }
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dev-dependencies]
 serde_json = "1"

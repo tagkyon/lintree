@@ -155,10 +155,25 @@ changes the vectors in the same commit.
 What the TypeScript package does not have: the queries by line and column of a source
 (`visual_queries`), the free list, and the second segmented stack.
 
+## Features of the Rust crate
+
+With no feature the crate has no dependencies.
+
+| Feature | What it adds | Dependency |
+| --- | --- | --- |
+| `visual_queries` | the module `visual_queries`: for a tree with spans and the source it was read from, the node right above or right below an offset, at the same column. It is what the up and down keys of an editor need | [`line-index`](https://docs.rs/line-index) |
+
+It is off by default:
+
+```toml
+lintree = { version = "0.1", features = ["visual_queries"] }
+```
+
 ## Running the checks
 
 ```bash
 cargo test
+cargo test --all-features
 ```
 
 ```bash

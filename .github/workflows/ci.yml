@@ -22,6 +22,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # also checks that vectors/post_order.json is what the crate answers
       - run: cargo test --workspace
+      # the features that are off by default
+      - run: cargo test --workspace --all-features
 
   typescript:
     name: TypeScript

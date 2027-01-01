@@ -1,6 +1,4 @@
-mod char_index;
 pub mod free_list;
-mod grapheme_index;
 pub mod layouts;
 mod length_tree;
 mod nested_stack_next;
@@ -9,6 +7,7 @@ pub mod pretty_debugger;
 mod segmented_len;
 mod spanned_tree;
 mod unordered_children_walker;
+#[cfg(feature = "visual_queries")]
 pub mod visual_queries;
 pub mod segmented_stack_beyond;
 
