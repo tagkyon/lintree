@@ -18,6 +18,7 @@ use std::cmp::Ordering;
 use std::str::FromStr;
 
 
+/// An entry of [`InverseSpanIndex`]: a leaf and its span, or an offset that is searched.
 #[derive(Clone)]
 pub struct InverseSpanItem {
     start: usize,
@@ -26,6 +27,7 @@ pub struct InverseSpanItem {
 }
 
 impl InverseSpanItem {
+    /// The entry to search an offset with.
     pub fn search_offset(offset: usize) -> Self {
         InverseSpanItem {
             start: offset,
@@ -81,11 +83,13 @@ impl Ord for InverseSpanItem {
         }
     }
 }
+/// From an offset of the source to the leaf that is there.
 #[derive(Clone)]
 pub struct InverseSpanIndex {
     index: Vec<InverseSpanItem>,
 }
 impl InverseSpanIndex {
+    /// Reads the span of each leaf of the tree. A leaf with an empty span is left out.
     pub fn new<T>(ast: &T) -> Self
     where
         T: WalkableTree + WithSpans,
@@ -109,6 +113,7 @@ impl InverseSpanIndex {
         }
         InverseSpanIndex { index }
     }
+    /// The leaf whose span has the offset.
     pub fn get_node_at_offset(&self, offset: usize) -> Option<TreeNodeRef> {
         match self
             .index
@@ -120,14 +125,20 @@ impl InverseSpanIndex {
     }
 }
 
+/// A tree with spans and the source it was read from. It is made by parsing a source:
+/// `let tree: VisualQueryable<MyTree> = source.parse()?`.
 #[derive(Clone)]
 pub struct VisualQueryable<T> {
+    /// The tree.
     pub tree: T,
     inverse_span_index: InverseSpanIndex,
     line_index: LineIndex,
 }
 
+/// What the tag of a tree says for the visual queries.
 pub trait IsVisualQueryExtra {
+    /// Whether a leaf with this tag is looked through: a space or a comment. The query goes
+    /// on to the next line.
     fn is_visual_query_container(&self) -> bool;
 }
 
@@ -136,6 +147,8 @@ where
     T::Tag: IsVisualQueryExtra,
 {
     //return first terminal that match a down query
+    /// The leaf right below the offset: at the same column, on the nearest line below that
+    /// has a leaf there that is not looked through.
     pub fn down_query(&self, offset: usize) -> Option<TreeNodeRef> {
         let LineCol { line, col: column } = self
             .line_index
@@ -160,6 +173,8 @@ where
         }
         None
     }
+    /// The leaf right above the offset: at the same column, on the nearest line above that
+    /// has a leaf there that is not looked through.
     pub fn up_query(&self, offset: usize) -> Option<TreeNodeRef> {
         let LineCol { line, col: column } = self
             .line_index

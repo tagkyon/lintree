@@ -1,3 +1,4 @@
+/// A cursor over a tree: down, right and up.
 pub mod cursor;
 mod euler_tour;
 mod euler_tour_with_filter;
@@ -16,6 +17,8 @@ use crate::{
 use std::cmp::Ordering;
 use std::ops::Range;
 
+/// The walker behind [`TreeLayout::skip_reverse_walker`]: a number of nodes, starting at
+/// one and going on with `skip`.
 pub struct SkipReversePostOrderWalker {
     current_node: Option<TreeNodeRef>,
     remain: usize,
@@ -56,9 +59,12 @@ impl SkipReversePostOrderWalker {
         }
     }
 }
+/// The post-order layout: a branch comes after its children, and the root is the last
+/// row. The nodes under a row are the rows right before it.
 #[derive(Clone, Debug)]
 pub struct PostOrderLayout {}
 impl PostOrderLayout {
+    /// The first row of a tree.
     pub fn start() -> TreeNodeRef {
         TreeNodeRef::new(0)
     }

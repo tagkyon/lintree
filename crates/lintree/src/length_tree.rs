@@ -8,8 +8,16 @@ use std::marker::PhantomData;
 use std::ops::{Deref, Index, Range};
 
 //contain the length of each node in the source file
+/// A tree with the length of each node in a source. The spans are worked out from the
+/// lengths: a leaf starts where the leaf before it ends, and a branch starts where its
+/// first child starts.
+///
+/// `L` is what holds the lengths, a `Vec<usize>` or what derefs to something indexed by the
+/// row.
 pub struct LengthTree<L, T> {
+    /// The tree.
     pub inner: T,
+    /// The length of each row. The length of a branch is the whole length it covers.
     pub lens: L,
 }
 
@@ -54,6 +62,8 @@ impl<L, T: WithDescendant> WithDescendant for LengthTree<L, T> {
 impl<L, T: WalkableTree> WalkableTree for LengthTree<L, T> {
     type Layout = T::Layout;
 }
+/// The post-order walk of a [`LengthTree`] that also knows the span of the node it just
+/// gave. Made by [`LengthTree::spanned_post_order_walker`].
 pub struct SpannedDFSPostOrderWalker<W, L, T> {
     w: W,
     start: usize,
@@ -64,6 +74,7 @@ pub struct SpannedDFSPostOrderWalker<W, L, T> {
 }
 
 impl<W, L, T> SpannedDFSPostOrderWalker<W, L, T> {
+    /// The span of the node the last step gave: `[start, end]`.
     pub fn get_current_span(&self) -> [usize; 2] {
         self.current_span
     }
@@ -115,6 +126,7 @@ where
     L: Deref,
     L::Target: Index<usize, Output = usize>,
 {
+    /// The post-order walk, with the span of each node.
     pub fn spanned_post_order_walker(
         &self,
     ) -> SpannedDFSPostOrderWalker<
@@ -133,6 +145,7 @@ where
     }
 }
 impl<L, T> LengthTree<L, T> {
+    /// The span of each row.
     pub fn get_spans(&self) -> Vec<[usize; 2]>
     where
         L: Deref,
@@ -147,6 +160,7 @@ impl<L, T> LengthTree<L, T> {
         result
     }
 }
+/// The printer of a [`LengthTree`]: the printer of the tree, and the span of each node.
 pub struct SpannedTreeDebugger<L, T, D> {
     _l: PhantomData<L>,
     _t: PhantomData<T>,

@@ -3,6 +3,7 @@
 pub struct Frame<D> {
     start: usize,
     end: usize,
+    /// The value of the frame.
     pub data: D,
 }
 
@@ -17,6 +18,7 @@ impl<D> Frame<D> {
     pub fn len(&self) -> usize {
         self.end - self.start
     }
+    /// Whether the frame has no item.
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
         self.start == self.end
@@ -33,9 +35,14 @@ impl<D> Frame<D> {
     }
 }
 
+/// A stack cut in frames, as [`SegmentedStack`](crate::SegmentedStack), where a frame
+/// knows where its items start and end. So a frame can take items from the frame below
+/// ([`SegmentedStackBeyond::lift`]).
 #[derive(Debug, Clone)]
 pub struct SegmentedStackBeyond<T, D> {
+    /// The items of every frame, one frame after the other.
     pub items: Vec<T>,
+    /// The frames, the current one last.
     pub frames: Vec<Frame<D>>,
 }
 
@@ -58,12 +65,14 @@ impl<T, D> Default for SegmentedStackBeyond<T, D> {
 }
 impl<T, D> SegmentedStackBeyond<T, D> {
     // Create a new NestedStack
+    /// An empty stack, with no frame. A frame is pushed before the first item.
     pub fn new() -> Self {
         SegmentedStackBeyond {
             items: Default::default(),
             frames: Default::default(),
         }
     }
+    /// An empty stack with room for `base_stack` items and `frame_stack` frames.
     pub fn with_capacity(base_stack: usize, frame_stack: usize) -> Self {
         SegmentedStackBeyond {
             items: Vec::with_capacity(base_stack),
@@ -71,6 +80,7 @@ impl<T, D> SegmentedStackBeyond<T, D> {
         }
     }
     //lift item from previous segments
+    /// Gives the current frame, which is empty, the last `arity` items of the frame below.
     pub fn lift(&mut self, arity: usize) {
         //segment should be empty
         debug_assert!(self.is_empty());
@@ -83,20 +93,24 @@ impl<T, D> SegmentedStackBeyond<T, D> {
         self.frames.push(last);
     }
     
+    /// The last item of the stack.
     pub fn last_mut(&mut self) -> Option<&mut T> {
         self.items.last_mut()
     }
+    /// The last item of the stack.
     pub fn last(&self) -> Option<&T> {
         self.items.last()
     }
     #[inline(always)]
     // Push an element onto the stack
+    /// Adds an item to the current frame. Panics when there is no frame.
     pub fn push(&mut self, item: T) {
         self.items.push(item);
         self.frames.last_mut().unwrap().end += 1;
     }
     #[inline(always)]
     // Remove every item and every frame
+    /// Removes every item and every frame.
     pub fn truncate_nested(&mut self) {
         self.items.truncate(0);
         self.frames.truncate(0);
@@ -104,6 +118,8 @@ impl<T, D> SegmentedStackBeyond<T, D> {
 
     #[inline(always)]
     // Pop an element from the stack
+    /// Takes the last item of the current frame. `None` when the frame is empty: it does not
+    /// take from the frame below. Panics when there is no frame.
     pub fn pop(&mut self) -> Option<T> {
         let frame = self.frames.last_mut().unwrap();
         if frame.end > frame.start {
@@ -113,24 +129,29 @@ impl<T, D> SegmentedStackBeyond<T, D> {
             None
         }
     }
+    /// The items of the current frame.
     pub fn as_slice(&self) -> &[T] {
         let frame = self.frames.last().unwrap();
         &self.items[frame.start..frame.end]
     }
+    /// The items of the current frame.
     pub fn as_slice_mut(&mut self) -> &mut [T] {
         let frame = self.frames.last().unwrap();
         let (start, end) = (frame.start, frame.end);
         &mut self.items[start..end]
     }
+    /// The value of each frame, from the current one to the first.
     pub fn frame_iterator_reverse(&self) -> impl Iterator<Item = &D> {
         self.frames.iter().rev().map(|frame| &frame.data)
     }
     #[inline(always)]
     // Create a new frame
+    /// Starts a new frame, empty, with `data` as its value.
     pub fn push_frame(&mut self, data: D) {
         let at = self.items.len();
         self.frames.push(Frame::new(at, at, data));
     }
+    /// Starts a new frame that takes the last `arity` items of the current one.
     #[inline(always)]
     pub fn push_frame_with_args(&mut self, data: D, arity: usize) {
         let prev = self.frames.last_mut().unwrap();
@@ -140,6 +161,7 @@ impl<T, D> SegmentedStackBeyond<T, D> {
         self.frames.push(Frame::new(start, start + arity, data));
     }
 
+    /// Starts a new frame, empty, with the default value.
     #[inline(always)]
     pub fn push_frame_default(&mut self)
     where
@@ -149,6 +171,7 @@ impl<T, D> SegmentedStackBeyond<T, D> {
     }
     #[inline(always)]
     // Remove the current frame
+    /// Removes the current frame and its items. Answers the value of the frame.
     pub fn discard_frame(&mut self) -> Option<D> {
         self.truncate(0);
         if let Some(frame) = self.frames.pop() {
@@ -159,17 +182,20 @@ impl<T, D> SegmentedStackBeyond<T, D> {
     }
     #[inline(always)]
     // Detach the current frame (its items stay in the item vector)
+    /// Takes the current frame off. Its items stay in the stack.
     pub fn deattach_frame(&mut self) -> Option<Frame<D>> {
         self.frames.pop()
     }
     #[inline(always)]
     // Attach a previously detached frame on top of the item vector.
     // The frame keeps its length but is re-based onto the current top of `items`.
+    /// Puts back a frame that was taken off, over the last items of the stack.
     pub fn attach_frame(&mut self, f: Frame<D>) {
         let len = f.len();
         let end = self.items.len();
         self.frames.push(Frame::new(end - len, end, f.data));
     }
+    /// Removes the current frame and gives its items to the frame below.
     pub fn spill_frame(&mut self) {
         let last = self.frames.pop().unwrap();
         let mut next = self.frames.pop().unwrap();
@@ -178,14 +204,17 @@ impl<T, D> SegmentedStackBeyond<T, D> {
         self.frames.push(next);
     }
     // Access current frame data
+    /// The value of the current frame.
     #[inline(always)]
     pub fn current_frame_data(&self) -> Option<&D> {
         self.frames.last().map(|x| &x.data)
     }
+    /// The value of the current frame.
     #[inline(always)]
     pub fn current_frame_data_mut(&mut self) -> Option<&mut D> {
         self.frames.last_mut().map(|x| &mut x.data)
     }
+    /// Changes the value of the current frame.
     pub fn set_current_frame_data(&mut self, data: D) {
         self.frames.last_mut().unwrap().data = data;
     }
@@ -247,36 +276,45 @@ impl<T, D> SegmentedStackBeyond<T, D> {
         self.frames[frame_len - 2].end -= n;
         self.frames[frame_len - 1].start -= n;
     }
+    /// Whether there is no frame.
     pub fn is_frame_stack_empty(&self) -> bool {
         self.frames.is_empty()
     }
     // Get the total number of elements in the stack
+    /// How many items the whole stack has, every frame counted.
     pub fn nested_len(&self) -> usize {
         self.items.len()
     }
     // Check whether the whole item vector is empty
+    /// Whether no frame has an item.
     pub fn is_nested_empty(&self) -> bool {
         self.items.is_empty()
     }
     // Check if the current frame is empty
+    /// Whether the current frame has no item.
     pub fn is_empty(&self) -> bool {
         self.frames.last().map(|f| f.is_empty()).unwrap_or(true)
     }
     //get the current frame len
+    /// How many items the current frame has.
     pub fn len(&self) -> usize {
         self.frames.last().map(|x| x.len()).unwrap_or_default()
     }
+    /// How many frames there are.
     pub fn frame_len(&self) -> usize {
         self.frames.len()
     }
+    /// Removes the items of the current frame.
     pub fn clear(&mut self) {
         self.truncate(0)
     }
+    /// Removes every item and every frame.
     pub fn nested_clear(&mut self) {
         self.frames.clear();
         self.items.clear();
     }
 
+    /// Keeps the first `at` items of the current frame.
     #[inline(always)]
     pub fn truncate(&mut self, at: usize) {
         if let Some(current_frame) = self.frames.last_mut() {

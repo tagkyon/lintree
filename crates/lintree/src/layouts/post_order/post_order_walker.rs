@@ -1,11 +1,13 @@
 use crate::{LinearTree, PostOrderEvent, TreeNodeRef};
 use std::marker::PhantomData;
 
+/// The walker of the post-order walk: the rows in order.
 pub struct PostOrderLayoutNaturalWalker<T> {
     index: usize,
     _tree: PhantomData<T>,
 }
 impl<T> PostOrderLayoutNaturalWalker<T> {
+    /// A walker at the first row.
     pub fn new() -> Self {
         PostOrderLayoutNaturalWalker {
             index: 0,

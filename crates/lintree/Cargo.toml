@@ -1,6 +1,6 @@
 [package]
 name = "lintree"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "A protocol for trees stored as flat arrays: implement the traits on your own type and get walks and queries such as LCA"
 license = "Apache-2.0"

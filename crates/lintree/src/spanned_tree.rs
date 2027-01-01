@@ -7,9 +7,14 @@ use std::marker::PhantomData;
 use std::ops::{Deref, Index, Range};
 use std::str::FromStr;
 
+/// A tree with the span of each node in a source: where it starts and where it ends.
+/// `S` is what holds the spans, a `Vec<[usize; 2]>` or what derefs to something indexed by
+/// the row.
 #[derive(Clone)]
 pub struct GenericSpannedTree<T, S> {
+    /// The tree.
     pub inner: T,
+    /// The span of each row: `[start, end]`.
     pub spans: S,
 }
 
@@ -54,8 +59,11 @@ impl<T: WithDescendant, S> WithDescendant for GenericSpannedTree<T, S> {
 impl<T: WalkableTree, S> WalkableTree for GenericSpannedTree<T, S> {
     type Layout = T::Layout;
 }
+/// A tree whose nodes have a span in a source.
 pub trait WithSpans {
+    /// The span of a node: `[start, end]`, the end not included.
     fn get_span(&self, node: TreeNodeRef) -> [usize; 2];
+    /// The span of a node as a range.
     fn get_span_as_range(&self, node: TreeNodeRef) -> Range<usize>{
         let span = self.get_span(node);
         Range{ start: span[0], end: span[1] }
@@ -78,6 +86,8 @@ impl<T: WithExtra, S> WithExtra for GenericSpannedTree<T, S> {
     }
 }
 
+/// The printer of a [`GenericSpannedTree`]: the printer of the tree, and `span: [start,
+/// end]` for each node.
 pub struct SpannedTreeDebugger<D, T, S> {
     inner: D,
     _tree: PhantomData<T>,
@@ -148,9 +158,13 @@ where
     type Debugger = SpannedTreeDebugger<T::Debugger, T, S>;
 }
 
+/// A tree with its spans in a `Vec`.
 pub type SpannedTree<T> = GenericSpannedTree<T, Vec<[usize; 2]>>;
 
+/// A tree that can work out the span of each of its nodes. With it and `FromStr`, a
+/// [`SpannedTree`] is parsed from a source.
 pub trait ComputedSpans {
+    /// The span of each row.
     fn compute_spans(&self) -> Vec<[usize; 2]>;
 }
 

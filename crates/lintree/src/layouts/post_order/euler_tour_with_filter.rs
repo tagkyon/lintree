@@ -10,6 +10,8 @@ enum State {
     End,
 }
 
+/// The walker of the euler tour that leaves out the nodes a filter refuses, with what is
+/// under them.
 pub struct PostOrderLayoutEulerTourWithFilterWalker<T, F> {
     ns: SegmentedStack<TreeNodeRef, TreeNodeRef>,
     state: State,
@@ -19,6 +21,7 @@ pub struct PostOrderLayoutEulerTourWithFilterWalker<T, F> {
 impl<T: WithDescendant, F: FnMut(&T, TreeNodeRef) -> bool>
     PostOrderLayoutEulerTourWithFilterWalker<T, F>
 {
+    /// A walker of the whole tree.
     pub fn new(tree: &T, filter: F) -> Self {
         if let Some(root) = PostOrderLayout::root(tree) {
             PostOrderLayoutEulerTourWithFilterWalker {
@@ -36,6 +39,7 @@ impl<T: WithDescendant, F: FnMut(&T, TreeNodeRef) -> bool>
             }
         }
     }
+    /// A walker of `n` and what is under it.
     pub fn from_node(tree: &T, n: TreeNodeRef, filter: F) -> Self {
         if tree.len() > n.pos() {
             PostOrderLayoutEulerTourWithFilterWalker {

@@ -3,28 +3,43 @@ use crate::nested_stack_next::SegmentedStack;
 use crate::{LinearTree, PostOrderLayout, TreeNodeRef, WithDescendant, WithExtra};
 use std::marker::PhantomData;
 
+/// A cursor over a tree in the post-order layout: it is at a node, and goes down to its
+/// first child, right to its next sibling, and up to its parent.
+///
+/// The cursor does not hold the tree: the tree is given at each move. It never goes above
+/// the node it was started at.
 #[derive(Debug)]
 pub struct PostOrderLayoutDfsCursor<T> {
     ns: SegmentedStack<TreeNodeRef, TreeNodeRef>,
     _tree: PhantomData<T>,
 }
 
+/// What a search says at a node, for a search of the cursor that is not built yet.
 pub enum DfsSearchControl {
     //go to the next sibling
+    /// Go to the next sibling.
     Right,
     // go to the first child
+    /// Go to the first child.
     Down,
     // break the walk
+    /// Stop the walk.
     Break,
     //end the walk
+    /// The node is found: end the walk.
     EndHere,
     //go to the next item in the queue
+    /// Go to the next node of the walk.
     Next,
 }
 
+/// What a search of the cursor answers, for a search that is not built yet.
 pub enum DfsSearchResult {
+    /// Nothing was found.
     None,
+    /// The search was stopped at this node.
     BreakOn(TreeNodeRef),
+    /// The node that was found.
     FoundOn(TreeNodeRef),
 }
 impl<T> Default for PostOrderLayoutDfsCursor<T> {
@@ -36,21 +51,26 @@ impl<T> Default for PostOrderLayoutDfsCursor<T> {
     }
 }
 impl<T> PostOrderLayoutDfsCursor<T> {
+    /// A cursor with room for `base_stack` nodes and `frame_stack` levels.
     pub fn with_capacity(base_stack: usize, frame_stack: usize) -> Self {
         PostOrderLayoutDfsCursor {
             ns: SegmentedStack::with_capacity(base_stack, frame_stack),
             _tree: Default::default(),
         }
     }
+    /// The node the cursor is at. `None` before [`PostOrderLayoutDfsCursor::start`].
     pub fn current_node(&self) -> Option<TreeNodeRef> {
         self.ns.current_frame_data().copied()
     }
 }
 impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
+    /// Puts the cursor at `n`. What it held before is dropped.
     pub fn start(&mut self, n: TreeNodeRef) {
         self.ns.truncate_nested();
         self.ns.push_frame(n);
     }
+    /// Goes to the next sibling, in the order of the source. `None`, and the cursor stays,
+    /// when there is none or when the cursor is at the node it was started at.
     pub fn right(&mut self, tree: &T) -> Option<TreeNodeRef> {
         //remove current node
         if self.ns.frame_len() <= 1 {
@@ -66,6 +86,7 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
             }
         }
     }
+    /// Brings the cursor back to `node`, after it went under it.
     pub fn end_tour(&mut self, node: TreeNodeRef, tree: &T) {
         while let Some(frame) = self.ns.discard_frame() {
             if frame == node {
@@ -103,6 +124,9 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
         }
     }
 
+    /// The first node that passes `predicate`, from the node the cursor is at and going
+    /// right. The cursor stops there. When `prev` is the node the cursor is at, that node is
+    /// not asked again.
     pub fn right_until<P: FnMut(TreeNodeRef) -> bool>(
         &mut self,
         tree: &T,
@@ -179,6 +203,7 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
     pub fn next_dfs(&mut self, tree: &T) -> Option<TreeNodeRef> {
         todo!()
     }*/
+    /// Goes to the parent. `None`, and the cursor stays, at the node it was started at.
     pub fn up(&mut self, tree: &T) -> Option<TreeNodeRef> {
         //don't pop the root (start node)
         if self.ns.frame_len() <= 1 {
@@ -190,6 +215,7 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
         }
     }
 
+    /// Goes up as far as it can. The last node it reached, `None` when it did not move.
     pub fn up_most(&mut self, tree: &T) -> Option<TreeNodeRef> {
         let mut last = None;
         while let Some(l) = self.up(tree) {
@@ -197,6 +223,7 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
         }
         last
     }
+    /// Goes right as far as it can. The last node it reached, `None` when it did not move.
     pub fn right_most(&mut self, tree: &T) -> Option<TreeNodeRef> {
         let mut last = None;
         while let Some(l) = self.right(tree) {
@@ -204,6 +231,8 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
         }
         last
     }
+    /// Goes down as far as it can, by first children. The last node it reached, `None` when
+    /// it did not move.
     pub fn down_most(&mut self, tree: &T) -> Option<TreeNodeRef> {
         let mut last = None;
         while let Some(l) = self.down(tree) {
@@ -211,6 +240,8 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
         }
         last
     }
+    /// Goes to the first child, in the order of the source. `None`, and the cursor stays, at
+    /// a leaf.
     pub fn down(&mut self, tree: &T) -> Option<TreeNodeRef> {
         if let Some(branch) = self.ns.current_frame_data().copied() {
             if tree.is_branch(branch) {
@@ -230,6 +261,8 @@ impl<T: WithDescendant> PostOrderLayoutDfsCursor<T> {
         None
     }
 
+    /// Calls `visitor` at each child that is not an extra, with the cursor at the child.
+    /// Answers how many there were. The cursor ends where it was.
     pub fn tour_children_ignore_extra<P: FnMut(&mut Self, &T) -> bool>(
         &mut self,
         tree: &T,

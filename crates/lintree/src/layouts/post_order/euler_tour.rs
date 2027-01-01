@@ -10,12 +10,14 @@ enum State {
     End,
 }
 
+/// The walker of the euler tour of a tree in the post-order layout.
 pub struct PostOrderLayoutEulerTourWalker<T> {
     ns: SegmentedStack<TreeNodeRef, TreeNodeRef>,
     state: State,
     _t: PhantomData<T>,
 }
 impl<T: WithDescendant> PostOrderLayoutEulerTourWalker<T> {
+    /// A walker of the whole tree.
     pub fn new(tree: &T) -> Self {
         if let Some(root) = PostOrderLayout::root(tree) {
             PostOrderLayoutEulerTourWalker {
@@ -31,6 +33,8 @@ impl<T: WithDescendant> PostOrderLayoutEulerTourWalker<T> {
             }
         }
     }
+    /// A walker of `n` and what is under it. It gives nothing when `n` is not a row of the
+    /// tree.
     pub fn from_node(tree: &T, n: TreeNodeRef) -> Self {
         if tree.len() > n.pos() {
             PostOrderLayoutEulerTourWalker {

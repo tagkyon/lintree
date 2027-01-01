@@ -8,12 +8,14 @@ enum State {
     Current(TreeNodeRef),
     End,
 }
+/// The walker of the pre-order walk of a tree in the post-order layout.
 pub struct PostOrderLayoutPreOrderWalker<T> {
     ns: SegmentedStack<TreeNodeRef, TreeNodeRef>,
     state: State,
     _t: PhantomData<T>,
 }
 impl<T: WithDescendant> PostOrderLayoutPreOrderWalker<T> {
+    /// A walker of the whole tree.
     pub fn new(tree: &T) -> Self {
         if let Some(root) = PostOrderLayout::root(tree) {
             PostOrderLayoutPreOrderWalker {
@@ -29,6 +31,7 @@ impl<T: WithDescendant> PostOrderLayoutPreOrderWalker<T> {
             }
         }
     }
+    /// A walker of `node` and what is under it.
     pub fn from(tree: &T, node: TreeNodeRef) -> Self {
         PostOrderLayoutPreOrderWalker {
             ns: Default::default(),

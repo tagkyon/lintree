@@ -163,8 +163,10 @@ where
     }
 }
 
-// Type aliases for convenience
+/// The printer that draws the branches of a tree, every node in it.
 pub type PrettyDebugger<T> = PrettyDebuggerBase<T, IncludeAll>;
+/// The printer that draws the branches of a tree, without the extras
+/// ([`crate::WithExtra`]).
 pub type PrettyDebuggerIgnoreExtras<T> = PrettyDebuggerBase<T, ExcludeExtras>;
 
 // Implement TreeDebugger for the generic version

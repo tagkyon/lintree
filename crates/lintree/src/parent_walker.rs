@@ -1,6 +1,8 @@
 use crate::{TreeNodeRef, WalkableTree};
 use std::marker::PhantomData;
 
+/// The walker behind [`WalkableTree::ancestors_walker`]: the nodes a node is under, from
+/// the root down to its parent.
 pub struct AncestorsWalker<T> {
     current: Option<TreeNodeRef>,
     target: TreeNodeRef,
@@ -9,6 +11,8 @@ pub struct AncestorsWalker<T> {
 }
 
 impl<T> AncestorsWalker<T> {
+    /// The ancestors of `target`, from the root. `None` when `target` is not a row of the
+    /// tree.
     pub fn new(target: TreeNodeRef, on: &T) -> Option<Self>
     where
         T: WalkableTree,
@@ -24,6 +28,7 @@ impl<T> AncestorsWalker<T> {
             None
         }
     }
+    /// The ancestors of `target`, from `from_ancestor`. `None` when `target` is not under it.
     pub fn start_from(from_ancestor: TreeNodeRef, target: TreeNodeRef, on: &T) -> Option<Self>
     where
         T: WalkableTree,
