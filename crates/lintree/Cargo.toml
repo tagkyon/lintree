@@ -5,6 +5,17 @@ edition = "2021"
 description = "A protocol for trees stored as flat arrays: implement the traits on your own type and get walks and queries such as LCA"
 license = "Apache-2.0"
 repository = "https://github.com/tagkyon/lintree"
+readme = "../../README.md"
+keywords = ["tree", "flat", "lca", "traversal", "cst"]
+categories = ["data-structures", "algorithms"]
+# left out of the package: the files that are not built (the pre-order layout is not
+# written yet), and the test of the vectors, which reads a file of the repository
+exclude = [
+    "src/layouts/pre_order/",
+    "src/layouts/post_order/post_oder_walk_trace.rs",
+    "src/layouts/post_order/post_order_walker_past.rs",
+    "tests/",
+]
 
 [features]
 # The queries by line and column of a source: the node above or below an offset.
