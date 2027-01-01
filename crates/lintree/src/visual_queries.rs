@@ -1,8 +1,15 @@
 //! The queries by line and column of a source. Behind the feature `visual_queries`.
 //!
 //! A [`VisualQueryable`] is a tree with spans and the source it was read from. From an
-//! offset in the source it answers the node that is right above it or right below it, at
-//! the same column: what the up and down keys of an editor need.
+//! offset in the source it answers the leaf that is right above it or right below it, at
+//! the same column.
+//!
+//! It is made for tests that are written inside the source they test: a mark on a line of
+//! its own, under a node or over it, says which node the test is about, and the runner
+//! finds the node with [`VisualQueryable::up_query`] or [`VisualQueryable::down_query`].
+//! The leaves whose tag is a container ([`IsVisualQueryExtra`]), such as a space or a
+//! comment, are looked through, so the marks can be in comments. The same two queries are
+//! what the up and down keys of an editor need.
 
 use crate::spanned_tree::WithSpans;
 use crate::{GenericSpannedTree, LinearTree, PostOrderEvent, TreeNodeRef, WalkableTree};

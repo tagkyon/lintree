@@ -161,13 +161,47 @@ With no feature the crate has no dependencies.
 
 | Feature | What it adds | Dependency |
 | --- | --- | --- |
-| `visual_queries` | the module `visual_queries`: for a tree with spans and the source it was read from, the node right above or right below an offset, at the same column. It is what the up and down keys of an editor need | [`line-index`](https://docs.rs/line-index) |
+| `visual_queries` | the module `visual_queries`: for a tree with spans and the source it was read from, the node right above or right below an offset, at the same column. Made for tests that are written inside the source they test | [`line-index`](https://docs.rs/line-index) |
 
 It is off by default:
 
 ```toml
 lintree = { version = "0.1", features = ["visual_queries"] }
 ```
+
+### Tests written inside the source
+
+A test of a parser or of a compiler has to say which node it is about. A row number or a
+path from the root breaks with every change of the source. With `visual_queries` the test
+points at the node: a mark on a line of its own, under the node or over it.
+
+```text
+let total = price + tax
+//          ^ is an identifier
+//                  ^ is an identifier
+```
+
+The test runner takes the offset of a mark and asks for the node above it:
+
+```rust
+use lintree::visual_queries::VisualQueryable;
+
+// `MyTree` is a type of yours: `FromStr + WalkableTree + WithSpans`
+let tree: VisualQueryable<MyTree> = source.parse()?;
+
+let node = tree.up_query(offset_of_the_mark);   // the leaf `price`
+let tag = node.map(|n| tree.tree.get_tag(n));
+```
+
+- `up_query` goes up line by line at the column of the offset, and `down_query` goes down,
+  until a leaf is there.
+- The tag says which leaves are looked through (`IsVisualQueryExtra`): a space or a
+  comment. So the marks can be in comments, and two lines of marks can be one under the
+  other, as above: the second one still finds `tax`.
+- The answer is a `TreeNodeRef`, so every query of the tree is open from there: its
+  ancestors, its siblings, the least common ancestor with the node of another mark.
+
+The same two queries are what the up and down keys of an editor need.
 
 ## Running the checks
 
