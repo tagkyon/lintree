@@ -2,7 +2,6 @@ use crate::layouts::TreeLayout;
 use crate::nested_stack_next::SegmentedStack;
 use crate::{EulerTourEvent, LinearTree, PostOrderLayout, TreeNodeRef, WithDescendant};
 use std::marker::PhantomData;
-use walker_traits::{Filter, Walker};
 
 enum State {
     Start(TreeNodeRef),
@@ -49,10 +48,15 @@ impl<T: WithDescendant> PostOrderLayoutEulerTourWalker<T> {
     }
 }
 
-impl<T: WithDescendant> Walker<T> for PostOrderLayoutEulerTourWalker<T> {
-    type Item = EulerTourEvent<T::Tag>;
+impl<T: WithDescendant> PostOrderLayoutEulerTourWalker<T>
+{
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a>(mut self, tree: &'a T) -> impl Iterator<Item = EulerTourEvent<T::Tag>> + use<'a, T> {
+        std::iter::from_fn(move || self.next(tree))
+    }
 
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next(&mut self, ctx: &T) -> Option<EulerTourEvent<T::Tag>> {
         match self.state {
             State::Start(node) => {
                 if ctx.get_descendants_count(node) > 0 {

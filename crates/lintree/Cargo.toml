@@ -7,7 +7,6 @@ license = "Apache-2.0"
 repository = "https://github.com/tagkyon/lintree"
 
 [dependencies]
-walker_traits = { path = "../walker_traits", version = "0.1.0" }
 line-index = "0.1.2"
 unicode-segmentation = "1.13.2"
 

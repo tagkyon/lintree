@@ -7,7 +7,6 @@ use crate::{
     WithDescendantNext,
 };
 use std::ops::Range;
-use walker_traits::Walker;
 
 pub trait TreeLayout {
     //type EulerTourWalker: Walker<Self, Item = TreeNodeRef>;
@@ -43,24 +42,24 @@ pub trait TreeLayout {
 
     fn post_order_walker<T: WithDescendant>(
         tree: &T,
-    ) -> impl Walker<T, Item = PostOrderEvent<T::Tag>>;
-    fn euler_tour<T: WithDescendant>(tree: &T) -> impl Walker<T, Item = EulerTourEvent<T::Tag>>;
+    ) -> impl Iterator<Item = PostOrderEvent<T::Tag>>;
+    fn euler_tour<T: WithDescendant>(tree: &T) -> impl Iterator<Item = EulerTourEvent<T::Tag>>;
     fn euler_tour_with_filter<T: WithDescendant, F: FnMut(&T, TreeNodeRef) -> bool>(
         tree: &T,
         filter: F,
-    ) -> impl Walker<T, Item = EulerTourEvent<T::Tag>>;
+    ) -> impl Iterator<Item = EulerTourEvent<T::Tag>>;
     fn euler_tour_from<T: WithDescendant>(
         tree: &T,
         n: TreeNodeRef,
-    ) -> impl Walker<T, Item = EulerTourEvent<T::Tag>>;
+    ) -> impl Iterator<Item = EulerTourEvent<T::Tag>>;
 
     fn pre_order_walker<T: WithDescendant>(
         tree: &T,
-    ) -> impl Walker<T, Item = PreOrderEvent<T::Tag>>;
+    ) -> impl Iterator<Item = PreOrderEvent<T::Tag>>;
     fn pre_order_walker_from<T: WithDescendant>(
         tree: &T,
         node: TreeNodeRef,
-    ) -> impl Walker<T, Item = PreOrderEvent<T::Tag>>;
+    ) -> impl Iterator<Item = PreOrderEvent<T::Tag>>;
 
     //fn post_order_walker_from(tree: &T, root: TreeNodeRef) -> Self::PostOrderWalker;
     //fn walk_trace_walker(tree: &T, n: TreeNodeRef) -> Self::WalkTraceWalker;
@@ -104,7 +103,7 @@ pub trait TreeLayout {
         tree: &T,
         source: TreeNodeRef,
         node_count: usize,
-    ) -> impl Walker<T, Item = TreeNodeRef>;
+    ) -> impl Iterator<Item = TreeNodeRef>;
 
     fn next_unordered_child<T: WithDescendant>(
         tree: &T,

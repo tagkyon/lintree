@@ -1,6 +1,5 @@
 use crate::{LinearTree, PostOrderEvent, TreeNodeRef};
 use std::marker::PhantomData;
-use walker_traits::Walker;
 
 pub struct PostOrderLayoutNaturalWalker<T> {
     index: usize,
@@ -15,10 +14,15 @@ impl<T> PostOrderLayoutNaturalWalker<T> {
     }
 }
 
-impl<T: LinearTree> Walker<T> for PostOrderLayoutNaturalWalker<T> {
-    type Item = PostOrderEvent<T::Tag>;
+impl<T: LinearTree> PostOrderLayoutNaturalWalker<T>
+{
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a>(mut self, tree: &'a T) -> impl Iterator<Item = PostOrderEvent<T::Tag>> + use<'a, T> {
+        std::iter::from_fn(move || self.next(tree))
+    }
 
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next(&mut self, ctx: &T) -> Option<PostOrderEvent<T::Tag>> {
         if self.index >= ctx.len() {
             None
         } else if ctx.get_child_count(TreeNodeRef(self.index)) == 0 {

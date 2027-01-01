@@ -2,7 +2,6 @@ use crate::layouts::TreeLayout;
 use crate::nested_stack_next::SegmentedStack;
 use crate::{EulerTourEvent, PostOrderLayout, TreeNodeRef, WithDescendant};
 use std::marker::PhantomData;
-use walker_traits::Walker;
 
 enum State {
     Start(TreeNodeRef),
@@ -56,12 +55,15 @@ impl<T: WithDescendant, F: FnMut(&T, TreeNodeRef) -> bool>
     }
 }
 
-impl<T: WithDescendant, F: FnMut(&T, TreeNodeRef) -> bool> Walker<T>
-    for PostOrderLayoutEulerTourWithFilterWalker<T, F>
+impl<T: WithDescendant, F: FnMut(&T, TreeNodeRef) -> bool> PostOrderLayoutEulerTourWithFilterWalker<T, F>
 {
-    type Item = EulerTourEvent<T::Tag>;
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a>(mut self, tree: &'a T) -> impl Iterator<Item = EulerTourEvent<T::Tag>> + use<'a, T, F> {
+        std::iter::from_fn(move || self.next(tree))
+    }
 
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next(&mut self, ctx: &T) -> Option<EulerTourEvent<T::Tag>> {
         loop {
             match self.state {
                 State::Start(node) => {

@@ -1,7 +1,6 @@
 use crate::{PostOrderEvent, PreOrderEvent, TreeDebugger, TreeNodeRef, WalkableTree, WithExtra};
 use std::fmt::{Formatter, Write};
 use std::marker::PhantomData;
-use walker_traits::Walker;
 
 /// Trait for customizing which nodes are considered "significant" for tree visualization
 pub trait NodeFilter<T> {
@@ -45,7 +44,7 @@ where
         let mut stack: Vec<TreeNodeRef> = Vec::new();
         let mut is_last_child: Vec<bool> = Vec::new();
 
-        for event in tree.post_order_walker().make_iter(tree) {
+        for event in tree.post_order_walker() {
             match event {
                 PostOrderEvent::Leaf { node, .. } => {
                     is_last_child.push(false);
@@ -126,7 +125,7 @@ where
         tree: &T,
     ) -> core::fmt::Result {
         self.ancestors.clear();
-        for a in tree.ancestors_walker(evt.node).make_iter(tree) {
+        for a in tree.ancestors_walker(evt.node).into_iter().flatten() {
             self.ancestors.push(a);
         }
         if evt.deep > 0 {

@@ -14,7 +14,7 @@ pub mod segmented_stack_beyond;
 
 use crate::layouts::TreeLayout;
 pub use crate::parent_walker::AncestorsWalker;
-use crate::unordered_children_walker::UnorderedChildrenWalker;
+pub use crate::unordered_children_walker::UnorderedChildrenWalker;
 pub use layouts::post_order::PostOrderLayout;
 pub use length_tree::LengthTree;
 pub use nested_stack_next::SegmentedStack;
@@ -26,7 +26,6 @@ use std::fmt::{Debug, Formatter, Write};
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::ops::Range;
-use walker_traits::Walker;
 #[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Eq, Ord, Hash, Default)]
 pub struct TreeNodeRef(pub usize);
 pub use layouts::post_order::cursor::PostOrderLayoutDfsCursor;
@@ -51,13 +50,26 @@ pub struct FilterNodesByTag<T, F> {
     pos: usize,
 }
 
-impl<T: LinearTree, F> Walker<T> for FilterNodesByTag<T, F>
+impl<T: LinearTree, F> FilterNodesByTag<T, F>
 where
     F: FnMut(T::Tag) -> bool,
 {
-    type Item = TreeNodeRef;
+    /// Every node whose tag passes `f`, in the order of the array.
+    pub fn new(f: F) -> Self {
+        FilterNodesByTag {
+            f,
+            _t: Default::default(),
+            pos: 0,
+        }
+    }
 
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a>(mut self, tree: &'a T) -> impl Iterator<Item = TreeNodeRef> + use<'a, T, F> {
+        std::iter::from_fn(move || self.next(tree))
+    }
+
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next(&mut self, ctx: &T) -> Option<TreeNodeRef> {
         loop {
             if self.pos >= ctx.len() {
                 return None;
@@ -85,12 +97,11 @@ pub trait LinearTree: Sized {
     fn is_leaf(&self, node: TreeNodeRef) -> bool {
         self.get_child_count(node) == 0
     }
-    fn filter_nodes_by_tag<F: FnMut(Self::Tag) -> bool>(&self, f: F) -> FilterNodesByTag<Self, F> {
-        FilterNodesByTag {
-            f,
-            _t: Default::default(),
-            pos: 0,
-        }
+    fn filter_nodes_by_tag<F: FnMut(Self::Tag) -> bool>(
+        &self,
+        f: F,
+    ) -> impl Iterator<Item = TreeNodeRef> {
+        FilterNodesByTag::new(f).iter(self)
     }
     fn node_kind(&self, node: TreeNodeRef) -> NodeKind {
         if self.get_child_count(node) > 0 {
@@ -293,8 +304,7 @@ pub trait WithExtra: LinearTree {
     {
         let mut iter = self
             .unordered_children_walker(n)
-            .filter(|ctx, node| !ctx.is_extra(*node))
-            .into_iter(self);
+            .filter(|node| !self.is_extra(*node));
         let result = iter.next();
         if iter.next().is_some() {
             None
@@ -378,14 +388,14 @@ pub trait WalkableTree: WithDescendant {
         )
     }
     #[inline(always)]
-    fn post_order_walker(&self) -> impl Walker<Self, Item = PostOrderEvent<Self::Tag>>
+    fn post_order_walker(&self) -> impl Iterator<Item = PostOrderEvent<Self::Tag>>
     where
         Self: Sized,
     {
         Self::Layout::post_order_walker(self)
     }
     #[inline(always)]
-    fn pre_order_walker(&self) -> impl Walker<Self, Item = PreOrderEvent<Self::Tag>>
+    fn pre_order_walker(&self) -> impl Iterator<Item = PreOrderEvent<Self::Tag>>
     where
         Self: Sized,
     {
@@ -395,14 +405,14 @@ pub trait WalkableTree: WithDescendant {
     fn pre_order_walker_from(
         &self,
         node: TreeNodeRef,
-    ) -> impl Walker<Self, Item = PreOrderEvent<Self::Tag>>
+    ) -> impl Iterator<Item = PreOrderEvent<Self::Tag>>
     where
         Self: Sized,
     {
         Self::Layout::pre_order_walker_from(self, node)
     }
     #[inline(always)]
-    fn euler_tour(&self) -> impl Walker<Self, Item = EulerTourEvent<Self::Tag>>
+    fn euler_tour(&self) -> impl Iterator<Item = EulerTourEvent<Self::Tag>>
     where
         Self: Sized,
     {
@@ -413,7 +423,7 @@ pub trait WalkableTree: WithDescendant {
     fn euler_tour_with_filter<F: FnMut(&Self, TreeNodeRef) -> bool>(
         &self,
         filter: F,
-    ) -> impl Walker<Self, Item = EulerTourEvent<Self::Tag>>
+    ) -> impl Iterator<Item = EulerTourEvent<Self::Tag>>
     where
         Self: Sized,
     {
@@ -421,7 +431,7 @@ pub trait WalkableTree: WithDescendant {
     }
 
     #[inline(always)]
-    fn euler_tour_from(&self, n: TreeNodeRef) -> impl Walker<Self, Item = EulerTourEvent<Self::Tag>>
+    fn euler_tour_from(&self, n: TreeNodeRef) -> impl Iterator<Item = EulerTourEvent<Self::Tag>>
     where
         Self: Sized,
     {
@@ -461,7 +471,7 @@ pub trait WalkableTree: WithDescendant {
         &self,
         source: TreeNodeRef,
         node_cound: usize,
-    ) -> impl Walker<Self, Item = TreeNodeRef> {
+    ) -> impl Iterator<Item = TreeNodeRef> {
         Self::Layout::skip_reverse_walker(self, source, node_cound)
     }
     /*fn walk_trace_walker(
@@ -471,11 +481,11 @@ pub trait WalkableTree: WithDescendant {
         Self::Layout::walk_trace_walker(self, n)
     }*/
     #[inline(always)]
-    fn ancestors_walker(&self, n: TreeNodeRef) -> Option<AncestorsWalker<Self>>
+    fn ancestors_walker(&self, n: TreeNodeRef) -> Option<impl Iterator<Item = TreeNodeRef>>
     where
         Self: Sized,
     {
-        AncestorsWalker::new(n, self)
+        AncestorsWalker::new(n, self).map(|walker| walker.iter(self))
     }
 
     #[inline(always)]
@@ -483,22 +493,23 @@ pub trait WalkableTree: WithDescendant {
         &self,
         n: TreeNodeRef,
         ancestor: TreeNodeRef,
-    ) -> Option<AncestorsWalker<Self>>
+    ) -> Option<impl Iterator<Item = TreeNodeRef>>
     where
         Self: Sized,
     {
-        AncestorsWalker::start_from(ancestor, n, self)
+        AncestorsWalker::start_from(ancestor, n, self).map(|walker| walker.iter(self))
     }
 
     #[inline(always)]
-    fn unordered_children_walker(&self, n: TreeNodeRef) -> UnorderedChildrenWalker<Self> {
-        UnorderedChildrenWalker::new(self, n)
+    fn unordered_children_walker(&self, n: TreeNodeRef) -> impl Iterator<Item = TreeNodeRef> {
+        UnorderedChildrenWalker::new(self, n).iter(self)
     }
 
     #[inline(always)]
     fn is_child_of(&self, target: TreeNodeRef, parent: TreeNodeRef) -> bool {
         self.ancestors_walker(target)
-            .make_iter(self)
+            .into_iter()
+            .flatten()
             .last()
             .map(|x| x == parent)
             .unwrap_or_default()
@@ -522,8 +533,8 @@ pub trait WalkableTree: WithDescendant {
         }
     }
     fn is_sibling_of(&self, target: TreeNodeRef, other: TreeNodeRef) -> bool {
-        if let Some(left) = self.ancestors_walker(target).make_iter(self).last() {
-            if let Some(right) = self.ancestors_walker(other).make_iter(self).last() {
+        if let Some(left) = self.ancestors_walker(target).into_iter().flatten().last() {
+            if let Some(right) = self.ancestors_walker(other).into_iter().flatten().last() {
                 left == right
             } else {
                 false
@@ -600,7 +611,6 @@ where
             for (_, event) in self
                 .tree
                 .pre_order_walker_from(node)
-                .make_iter(self.tree)
                 .enumerate()
             {
                 if !debugger.filter(self.tree, &event) {
@@ -617,7 +627,6 @@ where
             for (_, event) in self
                 .tree
                 .pre_order_walker()
-                .make_iter(self.tree)
                 .enumerate()
             {
                 if !debugger.filter(self.tree, &event) {

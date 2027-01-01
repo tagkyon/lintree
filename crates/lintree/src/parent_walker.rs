@@ -1,6 +1,5 @@
 use crate::{TreeNodeRef, WalkableTree};
 use std::marker::PhantomData;
-use walker_traits::Walker;
 
 pub struct AncestorsWalker<T> {
     current: Option<TreeNodeRef>,
@@ -41,15 +40,21 @@ impl<T> AncestorsWalker<T> {
     }
 }
 
-impl<T: WalkableTree> Walker<T> for AncestorsWalker<T> {
-    type Item = TreeNodeRef;
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+impl<T: WalkableTree> AncestorsWalker<T>
+{
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a>(mut self, tree: &'a T) -> impl Iterator<Item = TreeNodeRef> + use<'a, T> {
+        std::iter::from_fn(move || self.next(tree))
+    }
+
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next(&mut self, ctx: &T) -> Option<TreeNodeRef> {
         //starting
         if let Some(prev_parent) = self.current {
             if prev_parent == self.target {
                 None
             } else {
-                for child in ctx.unordered_children_walker(prev_parent).make_iter(ctx) {
+                for child in ctx.unordered_children_walker(prev_parent) {
                     if child == self.target {
                         self.current = Some(self.target);
                         return None;

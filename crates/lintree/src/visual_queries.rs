@@ -3,7 +3,6 @@ use crate::{GenericSpannedTree, LinearTree, PostOrderEvent, TreeNodeRef, Walkabl
 use line_index::{LineCol, LineIndex, TextSize};
 use std::cmp::Ordering;
 use std::str::FromStr;
-use walker_traits::Walker;
 
 
 #[derive(Clone)]
@@ -80,7 +79,7 @@ impl InverseSpanIndex {
     {
         let mut index: Vec<InverseSpanItem> = Default::default();
 
-        for event in ast.post_order_walker().make_iter(ast) {
+        for event in ast.post_order_walker() {
             match event {
                 PostOrderEvent::Leaf { node, .. } => {
                     let span = ast.get_span(node);

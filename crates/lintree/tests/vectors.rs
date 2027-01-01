@@ -21,7 +21,6 @@ use serde_json::{json, Value};
 use std::fmt;
 use std::ops::Range;
 use std::path::PathBuf;
-use walker_traits::Walker;
 
 /// A tag that is printed as its text, with no quotes.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -326,7 +325,7 @@ fn case(name: &str, tree: &Tree) -> Value {
         let len = if tree.is_leaf(*n) {
             (n.0 % 3) + 1
         } else {
-            tree.unordered_children_walker(*n).make_iter(tree).map(|c| lens[c.0]).sum()
+            tree.unordered_children_walker(*n).map(|c| lens[c.0]).sum()
         };
         lens.push(len);
     }
@@ -361,23 +360,23 @@ fn case(name: &str, tree: &Tree) -> Value {
                 count += 1;
                 at = next;
             }
-            nodes(tree.skip_reverse_walker(n, count).make_iter(tree))
+            nodes(tree.skip_reverse_walker(n, count))
         }),
-        "childrenOf": each(&|n| nodes(tree.unordered_children_walker(n).make_iter(tree))),
+        "childrenOf": each(&|n| nodes(tree.unordered_children_walker(n))),
         "nextSibling": each(&|n| {
-            let parent = tree.ancestors_walker(n).make_iter(tree).last();
+            let parent = tree.ancestors_walker(n).into_iter().flatten().last();
             match parent {
                 Some(parent) => node(PostOrderLayout::next_sibling(tree, n, parent)),
                 None => Value::Null,
             }
         }),
-        "ancestors": each(&|n| nodes(tree.ancestors_walker(n).make_iter(tree))),
+        "ancestors": each(&|n| nodes(tree.ancestors_walker(n).into_iter().flatten())),
         "ancestorsFrom": pairs(&|n, ancestor| match tree.ancestors_walker_start_from_ancestor(n, ancestor) {
-            Some(walker) => nodes(walker.make_iter(tree)),
+            Some(walker) => nodes(walker),
             None => Value::Null,
         }),
         "maybeUnit": each(&|n| node(tree.maybe_unit(n))),
-        "byTag": nodes(tree.filter_nodes_by_tag(|tag| tag.0 == "a" || tag.0 == "_x").make_iter(tree)),
+        "byTag": nodes(tree.filter_nodes_by_tag(|tag| tag.0 == "a" || tag.0 == "_x")),
 
         "isDescendantOf": pairs(&|a, b| json!(tree.is_descendant_of(a, b))),
         "isChildOf": pairs(&|a, b| json!(tree.is_child_of(a, b))),
@@ -387,18 +386,17 @@ fn case(name: &str, tree: &Tree) -> Value {
         "constructionOrder": pairs(&|a, b| json!(tree.construction_order_cmp(a, b) as i8)),
         "lca": pairs(&|a, b| json!(tree.lca(a, b).0)),
 
-        "postOrder": tree.post_order_walker().make_iter(tree).map(post_order).collect::<Vec<_>>(),
-        "preOrder": tree.pre_order_walker().make_iter(tree).map(pre_order).collect::<Vec<_>>(),
+        "postOrder": tree.post_order_walker().map(post_order).collect::<Vec<_>>(),
+        "preOrder": tree.pre_order_walker().map(pre_order).collect::<Vec<_>>(),
         "preOrderFrom": each(&|n| {
-            Value::Array(tree.pre_order_walker_from(n).make_iter(tree).map(pre_order).collect())
+            Value::Array(tree.pre_order_walker_from(n).map(pre_order).collect())
         }),
-        "eulerTour": tree.euler_tour().make_iter(tree).map(euler).collect::<Vec<_>>(),
+        "eulerTour": tree.euler_tour().map(euler).collect::<Vec<_>>(),
         "eulerTourFrom": each(&|n| {
-            Value::Array(tree.euler_tour_from(n).make_iter(tree).map(euler).collect())
+            Value::Array(tree.euler_tour_from(n).map(euler).collect())
         }),
         "eulerTourNoExtras": tree
             .euler_tour_with_filter(|tree, n| !tree.is_extra(n))
-            .make_iter(tree)
             .map(euler)
             .collect::<Vec<_>>(),
         "cursor": each(&|n| cursor_walk(tree, n)),
@@ -456,7 +454,7 @@ fn the_lca_of_two_nodes_has_both_under_it() {
                     assert!(n == lca || tree.is_descendant_of(n, lca), "{name}: lca({a:?}, {b:?}) = {lca:?}");
                 }
                 // no child of the lca has both
-                for child in tree.unordered_children_walker(lca).make_iter(&tree) {
+                for child in tree.unordered_children_walker(lca) {
                     let has = |n: TreeNodeRef| n == child || tree.is_descendant_of(n, child);
                     assert!(!(has(a) && has(b)), "{name}: {child:?} is under lca({a:?}, {b:?})");
                 }
@@ -468,10 +466,46 @@ fn the_lca_of_two_nodes_has_both_under_it() {
 #[test]
 fn every_walk_visits_every_node_once() {
     for (name, tree) in cases() {
-        let mut pre: Vec<usize> = tree.pre_order_walker().make_iter(&tree).map(|e| e.node.0).collect();
+        let mut pre: Vec<usize> = tree.pre_order_walker().map(|e| e.node.0).collect();
         pre.sort();
         assert_eq!(pre, (0..tree.len()).collect::<Vec<_>>(), "{name}: pre-order");
-        let post: Vec<usize> = tree.post_order_walker().make_iter(&tree).map(|e| e.node().0).collect();
+        let post: Vec<usize> = tree.post_order_walker().map(|e| e.node().0).collect();
         assert_eq!(post, (0..tree.len()).collect::<Vec<_>>(), "{name}: post-order");
+    }
+}
+
+/// A walker does not hold the tree: stepped by hand, with the tree given at each step, it
+/// answers what the iterator of the tree answers.
+#[test]
+fn a_walker_stepped_by_hand_answers_what_the_iterator_answers() {
+    use lintree::layouts::post_order::{PostOrderLayoutEulerTourWalker, PostOrderLayoutPreOrderWalker};
+    use lintree::{AncestorsWalker, UnorderedChildrenWalker};
+
+    for (_, tree) in cases() {
+        let mut walker = PostOrderLayoutPreOrderWalker::new(&tree);
+        let mut by_hand = Vec::new();
+        while let Some(event) = walker.next(&tree) {
+            by_hand.push(event.node);
+        }
+        assert_eq!(by_hand, tree.pre_order_walker().map(|e| e.node).collect::<Vec<_>>());
+
+        let mut walker = PostOrderLayoutEulerTourWalker::new(&tree);
+        let mut steps = 0;
+        while walker.next(&tree).is_some() {
+            steps += 1;
+        }
+        assert_eq!(steps, tree.euler_tour().count());
+
+        for n in (0..tree.len()).map(TreeNodeRef) {
+            let mut walker = UnorderedChildrenWalker::new(&tree, n);
+            let mut by_hand = Vec::new();
+            while let Some(child) = walker.next(&tree) {
+                by_hand.push(child);
+            }
+            assert_eq!(by_hand, tree.unordered_children_walker(n).collect::<Vec<_>>());
+
+            let by_hand: Vec<_> = AncestorsWalker::new(n, &tree).unwrap().iter(&tree).collect();
+            assert_eq!(by_hand, tree.ancestors_walker(n).into_iter().flatten().collect::<Vec<_>>());
+        }
     }
 }

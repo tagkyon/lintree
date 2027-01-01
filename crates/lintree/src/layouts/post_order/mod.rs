@@ -4,10 +4,10 @@ mod euler_tour_with_filter;
 mod post_order_walker;
 mod pre_order_walker;
 
-use crate::layouts::post_order::euler_tour::PostOrderLayoutEulerTourWalker;
-use crate::layouts::post_order::euler_tour_with_filter::PostOrderLayoutEulerTourWithFilterWalker;
-use crate::layouts::post_order::post_order_walker::PostOrderLayoutNaturalWalker;
-use crate::layouts::post_order::pre_order_walker::PostOrderLayoutPreOrderWalker;
+pub use crate::layouts::post_order::euler_tour::PostOrderLayoutEulerTourWalker;
+pub use crate::layouts::post_order::euler_tour_with_filter::PostOrderLayoutEulerTourWithFilterWalker;
+pub use crate::layouts::post_order::post_order_walker::PostOrderLayoutNaturalWalker;
+pub use crate::layouts::post_order::pre_order_walker::PostOrderLayoutPreOrderWalker;
 use crate::layouts::TreeLayout;
 use crate::{
     EulerTourEvent, LinearTree, PostOrderEvent, PreOrderEvent, TreeNodeRef, WithDescendant,
@@ -15,20 +15,34 @@ use crate::{
 };
 use std::cmp::Ordering;
 use std::ops::Range;
-use walker_traits::Walker;
 
 pub struct SkipReversePostOrderWalker {
     current_node: Option<TreeNodeRef>,
     remain: usize,
 }
 
-impl<T> Walker<T> for SkipReversePostOrderWalker
-where
-    T: WithDescendant,
-{
-    type Item = TreeNodeRef;
+impl SkipReversePostOrderWalker {
+    /// Starts at `source` and emits `node_count` nodes, moving with `skip`.
+    pub fn new(source: TreeNodeRef, node_count: usize) -> Self {
+        SkipReversePostOrderWalker {
+            current_node: Some(source),
+            remain: node_count,
+        }
+    }
 
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a, T>(mut self, tree: &'a T) -> impl Iterator<Item = TreeNodeRef> + use<'a, T>
+    where
+        T: WithDescendant,
+    {
+        std::iter::from_fn(move || self.next(tree))
+    }
+
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next<T>(&mut self, ctx: &T) -> Option<TreeNodeRef>
+    where
+        T: WithDescendant,
+    {
         if self.remain == 0 {
             None
         } else {
@@ -95,38 +109,38 @@ impl TreeLayout for PostOrderLayout {
 
     fn post_order_walker<T: WithDescendant>(
         tree: &T,
-    ) -> impl Walker<T, Item = PostOrderEvent<T::Tag>> {
-        PostOrderLayoutNaturalWalker::new()
+    ) -> impl Iterator<Item = PostOrderEvent<T::Tag>> {
+        PostOrderLayoutNaturalWalker::new().iter(tree)
     }
 
-    fn euler_tour<T: WithDescendant>(tree: &T) -> impl Walker<T, Item = EulerTourEvent<T::Tag>> {
-        PostOrderLayoutEulerTourWalker::new(tree)
+    fn euler_tour<T: WithDescendant>(tree: &T) -> impl Iterator<Item = EulerTourEvent<T::Tag>> {
+        PostOrderLayoutEulerTourWalker::new(tree).iter(tree)
     }
     fn euler_tour_with_filter<T: WithDescendant, F: FnMut(&T, TreeNodeRef) -> bool>(
         tree: &T,
         filter: F,
-    ) -> impl Walker<T, Item = EulerTourEvent<T::Tag>> {
-        PostOrderLayoutEulerTourWithFilterWalker::new(tree, filter)
+    ) -> impl Iterator<Item = EulerTourEvent<T::Tag>> {
+        PostOrderLayoutEulerTourWithFilterWalker::new(tree, filter).iter(tree)
     }
 
     fn euler_tour_from<T: WithDescendant>(
         tree: &T,
         n: TreeNodeRef,
-    ) -> impl Walker<T, Item = EulerTourEvent<T::Tag>> {
-        PostOrderLayoutEulerTourWalker::from_node(tree, n)
+    ) -> impl Iterator<Item = EulerTourEvent<T::Tag>> {
+        PostOrderLayoutEulerTourWalker::from_node(tree, n).iter(tree)
     }
 
     fn pre_order_walker<T: WithDescendant>(
         tree: &T,
-    ) -> impl Walker<T, Item = PreOrderEvent<T::Tag>> {
-        PostOrderLayoutPreOrderWalker::new(tree)
+    ) -> impl Iterator<Item = PreOrderEvent<T::Tag>> {
+        PostOrderLayoutPreOrderWalker::new(tree).iter(tree)
     }
 
     fn pre_order_walker_from<T: WithDescendant>(
         tree: &T,
         node: TreeNodeRef,
-    ) -> impl Walker<T, Item = PreOrderEvent<T::Tag>> {
-        PostOrderLayoutPreOrderWalker::from(tree, node)
+    ) -> impl Iterator<Item = PreOrderEvent<T::Tag>> {
+        PostOrderLayoutPreOrderWalker::from(tree, node).iter(tree)
     }
     /*fn post_order_walker_from(_: &T, node: TreeNodeRef) -> Self::PostOrderWalker {
         PostOrderLayoutNaturalWalker::from(node)
@@ -194,11 +208,8 @@ impl TreeLayout for PostOrderLayout {
         tree: &T,
         source: TreeNodeRef,
         node_count: usize,
-    ) -> impl Walker<T, Item = TreeNodeRef> {
-        SkipReversePostOrderWalker {
-            current_node: Some(source),
-            remain: node_count,
-        }
+    ) -> impl Iterator<Item = TreeNodeRef> {
+        SkipReversePostOrderWalker::new(source, node_count).iter(tree)
     }
 
     //start with None and always use the output of this function to compute next child

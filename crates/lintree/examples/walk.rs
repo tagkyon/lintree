@@ -8,7 +8,6 @@ use lintree::layouts::TreeLayout;
 use lintree::pretty_debugger::PrettyDebugger;
 use lintree::{DebuggableTree, LinearTree, PostOrderLayout, TreeNodeRef, WalkableTree, WithDescendant};
 use std::ops::Range;
-use walker_traits::Walker;
 
 /// The tree `a(b(d, e), c)` in post-order: a branch comes after its children.
 struct Tree {
@@ -78,9 +77,9 @@ fn main() {
     println!("lca(e, c) = {:?}", tree.get_tag(tree.lca(e, c)));
     println!("d is under b: {}", tree.is_descendant_of(d, b));
 
-    let pre_order: String = tree.pre_order_walker().make_iter(&tree).map(|event| event.tag).collect();
+    let pre_order: String = tree.pre_order_walker().map(|event| event.tag).collect();
     println!("pre-order: {pre_order}");
 
-    let above_e: String = tree.ancestors_walker(e).make_iter(&tree).map(|n| tree.get_tag(n)).collect();
+    let above_e: String = tree.ancestors_walker(e).into_iter().flatten().map(|n| tree.get_tag(n)).collect();
     println!("above e: {above_e}");
 }

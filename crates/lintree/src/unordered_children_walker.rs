@@ -1,6 +1,5 @@
 use crate::{TreeNodeRef, WalkableTree};
 use std::marker::PhantomData;
-use walker_traits::Walker;
 
 #[derive(Copy, Clone)]
 pub struct CopyRange([TreeNodeRef; 2]);
@@ -32,9 +31,15 @@ impl<T> UnorderedChildrenWalker<T> {
     }
 }
 
-impl<T: WalkableTree> Walker<T> for UnorderedChildrenWalker<T> {
-    type Item = TreeNodeRef;
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+impl<T: WalkableTree> UnorderedChildrenWalker<T>
+{
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a>(mut self, tree: &'a T) -> impl Iterator<Item = TreeNodeRef> + use<'a, T> {
+        std::iter::from_fn(move || self.next(tree))
+    }
+
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next(&mut self, ctx: &T) -> Option<TreeNodeRef> {
         if let Some(r) = self.range {
             //starting
             if self.parent == self.position {

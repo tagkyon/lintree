@@ -6,7 +6,6 @@ use std::fmt;
 use std::fmt::{Debug, Formatter, Write};
 use std::marker::PhantomData;
 use std::ops::{Deref, Index, Range};
-use walker_traits::Walker;
 
 //contain the length of each node in the source file
 pub struct LengthTree<L, T> {
@@ -69,16 +68,15 @@ impl<W, L, T> SpannedDFSPostOrderWalker<W, L, T> {
         self.current_span
     }
 }
-impl<L, T: WalkableTree, W> Walker<LengthTree<L, T>> for SpannedDFSPostOrderWalker<W, L, T>
+impl<L, T: WalkableTree, W> SpannedDFSPostOrderWalker<W, L, T>
 where
-    W: Walker<LengthTree<L, T>, Item = PostOrderEvent<T::Tag>>,
+    W: Iterator<Item = PostOrderEvent<T::Tag>>,
     L: Deref,
     L::Target: Index<usize, Output = usize>,
 {
-    type Item = PostOrderEvent<T::Tag>;
-
-    fn next(&mut self, ctx: &LengthTree<L, T>) -> Option<Self::Item> {
-        match self.w.next(ctx) {
+    /// One step of the walk. The span of the node it returns is in `get_current_span`.
+    pub fn next(&mut self, ctx: &LengthTree<L, T>) -> Option<PostOrderEvent<T::Tag>> {
+        match self.w.next() {
             Some(PostOrderEvent::Leaf { tag, node, .. }) => {
                 let start = self.start;
                 let len = ctx.lens[node.pos()];
@@ -120,7 +118,7 @@ where
     pub fn spanned_post_order_walker(
         &self,
     ) -> SpannedDFSPostOrderWalker<
-        impl Walker<LengthTree<L, T>, Item = PostOrderEvent<T::Tag>> + '_,
+        impl Iterator<Item = PostOrderEvent<T::Tag>> + '_,
         L,
         T,
     > {

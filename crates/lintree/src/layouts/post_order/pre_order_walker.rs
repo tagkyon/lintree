@@ -2,7 +2,6 @@ use crate::layouts::TreeLayout;
 use crate::nested_stack_next::SegmentedStack;
 use crate::{LinearTree, PostOrderLayout, PreOrderEvent, TreeNodeRef, WithDescendant};
 use std::marker::PhantomData;
-use walker_traits::Walker;
 
 enum State {
     Start(TreeNodeRef),
@@ -39,10 +38,15 @@ impl<T: WithDescendant> PostOrderLayoutPreOrderWalker<T> {
     }
 }
 
-impl<T: WithDescendant> Walker<T> for PostOrderLayoutPreOrderWalker<T> {
-    type Item = PreOrderEvent<T::Tag>;
+impl<T: WithDescendant> PostOrderLayoutPreOrderWalker<T>
+{
+    /// The walk as an iterator over `tree`.
+    pub fn iter<'a>(mut self, tree: &'a T) -> impl Iterator<Item = PreOrderEvent<T::Tag>> + use<'a, T> {
+        std::iter::from_fn(move || self.next(tree))
+    }
 
-    fn next(&mut self, ctx: &T) -> Option<Self::Item> {
+    /// One step of the walk. The walker does not hold the tree: it is given at each step.
+    pub fn next(&mut self, ctx: &T) -> Option<PreOrderEvent<T::Tag>> {
         match self.state {
             State::Start(node) => {
                 if ctx.is_branch(node) {

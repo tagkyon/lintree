@@ -70,6 +70,10 @@ tree.pre_order_walker();         // a b d e c
 tree.ancestors_walker(e);        // a b
 ```
 
+Each walk is an `Iterator`. Behind it is a walker, a struct that keeps only its position:
+it can be stepped by hand with `walker.next(&tree)`, so it can be stored without borrowing
+the tree, or turned into the iterator with `walker.iter(&tree)`.
+
 In TypeScript (`packages/lintree/test/example.test.ts`):
 
 ```ts
@@ -102,8 +106,7 @@ a [4]
 
 | | |
 | --- | --- |
-| `crates/lintree` | the Rust crate: the traits, the post-order layout, the walkers, the cursor, the printer, and trees with lengths and spans |
-| `crates/walker_traits` | `Walker`, an iterator that is given its context at each step. The walks of the crate are walkers |
+| `crates/lintree` | the Rust crate: the traits, the post-order layout, the walkers, the cursor, the printer, and trees with lengths and spans. A walk is an iterator |
 | `packages/lintree` | the TypeScript package. A walk is a generator |
 | `vectors/post_order.json` | what the Rust crate answers for a set of trees: every walk and every query |
 
@@ -112,8 +115,7 @@ to answer the same, row for row and character for character. A change that moves
 changes the vectors in the same commit.
 
 What the TypeScript package does not have: the queries by line and column of a source
-(`visual_queries`), the free list, the second segmented stack, and the combinators of
-`Walker` (a generator has its own).
+(`visual_queries`), the free list, and the second segmented stack.
 
 ## Running the checks
 
