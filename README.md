@@ -144,8 +144,8 @@ a [4]
 
 | | |
 | --- | --- |
-| `crates/lintree` | the Rust crate: the traits, the post-order layout, the walkers, the cursor, the printer, and trees with lengths and spans. A walk is an iterator |
-| `packages/lintree` | the TypeScript package. A walk is a generator |
+| `crates/lintree` | the Rust crate, [`lintree`](https://crates.io/crates/lintree) on crates.io: the traits, the post-order layout, the walkers, the cursor, the printer, and trees with lengths and spans. A walk is an iterator |
+| `packages/lintree` | the TypeScript package, [`@tagkyon/lintree`](https://www.npmjs.com/package/@tagkyon/lintree) on npm. A walk is a generator |
 | `vectors/post_order.json` | what the Rust crate answers for a set of trees: every walk and every query |
 
 **The Rust crate is the reference.** It writes the vectors, and the TypeScript package has

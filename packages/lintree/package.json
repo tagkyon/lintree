@@ -1,6 +1,6 @@
 {
-  "name": "lintree",
-  "version": "0.1.0",
+  "name": "@tagkyon/lintree",
+  "version": "0.1.1",
   "description": "A protocol for trees stored as flat arrays: implement the interfaces on your own type and get walks and queries such as LCA",
   "license": "Apache-2.0",
   "repository": {
@@ -22,6 +22,11 @@
     "dist"
   ],
   "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": ["tree", "flat", "lca", "traversal", "cst"],
+  "homepage": "https://github.com/tagkyon/lintree#readme",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
