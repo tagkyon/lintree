@@ -2,7 +2,7 @@
 name = "lintree"
 version = "0.1.0"
 edition = "2021"
-description = "Trees stored as flat arrays in post-order, with walkers and queries such as LCA"
+description = "A protocol for trees stored as flat arrays: implement the traits on your own type and get walks and queries such as LCA"
 license = "Apache-2.0"
 repository = "https://github.com/tagkyon/lintree"
 

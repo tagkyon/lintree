@@ -1,6 +1,7 @@
 # lintree
 
-Trees stored as flat arrays, with walkers and queries such as the least common ancestor.
+A protocol for trees stored as flat arrays: you keep your own type, say a few things about
+its rows, and get the walks and the queries (such as the least common ancestor) already written.
 
 This is the TypeScript package. It answers what the Rust crate of the same name does:
 see the [repository](https://github.com/tagkyon/lintree) for what a linear tree is, and

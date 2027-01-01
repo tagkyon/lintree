@@ -1,11 +1,49 @@
 # lintree
 
-Trees stored as flat arrays, with walkers and queries such as the least common ancestor.
-In Rust and in TypeScript.
+A protocol for trees stored as flat arrays. In Rust and in TypeScript.
 
-A linear tree has no pointers. Its nodes are rows, in an order that says what is under
-what. A type of your own says four things about a row, and gets every walk and every
-query of this library.
+lintree does not give you a tree type. It gives you a set of traits. **You keep your own
+type**, with your own storage and your own tags, and say a few things about its rows: how
+many there are, the tag of a row, how many children and how many descendants it has. In
+return you get the common queries, already written and tested:
+
+- the walks: post-order, pre-order, the euler tour, the children and the ancestors of a node
+- the questions: is this node under, a child of, or a sibling of that one; the range of a
+  subtree; the least common ancestor of two nodes
+- a cursor that goes down, right and up
+- a printer that draws the tree
+
+A linear tree has no pointers. Its nodes are rows of an array, in an order that says what
+is under what. So a tree is a few columns of numbers: it can live in a `Vec`, in a slice
+of a file or of a message, or in the columns of a table, and lintree reads it where it is.
+
+## How it differs from other tree crates
+
+The other crates are containers: each one has its own tree type that holds your data, and
+you build the tree through its API.
+
+| Crate | What it is |
+| --- | --- |
+| [`indextree`](https://docs.rs/indextree), [`ego-tree`](https://docs.rs/ego-tree), [`orx-tree`](https://docs.rs/orx-tree) | a tree type whose nodes sit in a vector and point to each other by index. Made to grow and to change |
+| [`vectree`](https://docs.rs/vectree) | a tree type in a vector, each node with the list of its children, and pre-order and post-order iterators |
+| [`tree-flat`](https://docs.rs/tree-flat) | a tree type in pre-order, with a level and a parent for each node |
+| [`syntree`](https://docs.rs/syntree) | a syntax tree type, made with a builder |
+| [`flat-tree`](https://docs.rs/flat-tree) | functions over indices, with no tree type, but only for a binary tree of a fixed shape |
+
+lintree is the other way around:
+
+- **It has no container.** The storage is yours. The traits are implemented on a type you
+  already have, also on one that only borrows its bytes.
+- **It stores no links.** No parent, no first child, no next sibling. A node has two
+  counts, and the order of the rows says the rest.
+- **The queries come with the traits.** The least common ancestor, the euler tour, the
+  cursor and the printer are written once against the traits, for every type.
+- **Two languages, one answer.** The Rust crate and the TypeScript package are checked
+  against the same vectors, row for row.
+
+What it does not do: it does not change a tree. A linear tree is built once, in order,
+and then read. If nodes are added and removed all the time, one of the crates above is a
+better choice.
 
 ## The post-order layout
 
