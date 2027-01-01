@@ -1,0 +1,138 @@
+# lintree
+
+Trees stored as flat arrays, with walkers and queries such as the least common ancestor.
+In Rust and in TypeScript.
+
+A linear tree has no pointers. Its nodes are rows, in an order that says what is under
+what. A type of your own says four things about a row, and gets every walk and every
+query of this library.
+
+## The post-order layout
+
+A branch comes after its children, and the root is the last row. The tree `a(b(d, e), c)`:
+
+```text
+row          0  1  2  3  4
+tag          d  e  b  c  a
+children     0  0  2  0  2
+descendants  0  0  2  0  4
+```
+
+- The nodes under a row are the rows right before it: under `b` (row 2, 2 descendants) are
+  the rows `0..2`. A subtree is one run of rows.
+- The last child of a row is the row before it. The sibling before a node is found by
+  skipping the node and what is under it.
+- So "is this under that" is a comparison of numbers, and nothing is stored but the two
+  counts.
+
+The pre-order layout is not built.
+
+## What a type says, and what it gets
+
+| A type says | It gets |
+| --- | --- |
+| how many rows it has, the tag of a row, how many children a row has | the post-order walk, the nodes of a tag |
+| and how many descendants a row has, and its layout | the pre-order walk, the euler tour (whole, from a node, or with a filter), the children and the ancestors of a node, the range of a subtree, whether a node is under, a child of or a sibling of another, the least common ancestor, a cursor that goes down, right and up, and a printer of the tree |
+| and which rows are extras (a space, a comment) | the walks and the printer without them, the one child that is no extra |
+
+In Rust (`cargo run -p lintree --example walk`):
+
+```rust
+impl LinearTree for Tree {
+    type Tag = char;
+    fn len(&self) -> usize { self.tags.len() }
+    fn is_empty(&self) -> bool { self.tags.is_empty() }
+    fn get_tag(&self, n: TreeNodeRef) -> char { self.tags[n.0] }
+    fn get_child_count(&self, n: TreeNodeRef) -> usize { self.children[n.0] }
+}
+
+impl WithDescendant for Tree {
+    fn get_descendants_count(&self, n: TreeNodeRef) -> usize { self.descendants[n.0] }
+    fn root(&self) -> Option<TreeNodeRef> { PostOrderLayout::root(self) }
+    fn is_root(&self, n: TreeNodeRef) -> bool { PostOrderLayout::is_root(self, n) }
+    fn get_descendant_range(&self, n: TreeNodeRef) -> Option<Range<TreeNodeRef>> {
+        PostOrderLayout::get_descendant_range(self, n)
+    }
+}
+
+impl WalkableTree for Tree {
+    type Layout = PostOrderLayout;
+}
+
+impl DebuggableTree for Tree {
+    type Debugger = PrettyDebugger<Self>;
+}
+
+println!("{:?}", tree.get_debugger());
+tree.lca(d, e);                  // b
+tree.is_descendant_of(d, b);     // true
+tree.pre_order_walker();         // a b d e c
+tree.ancestors_walker(e);        // a b
+```
+
+In TypeScript (`packages/lintree/test/example.test.ts`):
+
+```ts
+class Tree implements WalkableTree<string> {
+  readonly layout = PostOrderLayout;
+  len() { return this.tags.length; }
+  getTag(n: TreeNodeRef) { return this.tags[n]; }
+  getChildCount(n: TreeNodeRef) { return this.children[n]; }
+  getDescendantsCount(n: TreeNodeRef) { return this.descendants[n]; }
+}
+
+debugTree(tree, prettyDebugger(tree));
+lca(tree, d, e);                 // b
+isDescendantOf(tree, d, b);      // true
+preOrderWalker(tree);            // a b d e c
+ancestorsWalker(tree, e);        // a b
+```
+
+Both print the tree the same way:
+
+```text
+a [4]
+┃━b [2]
+┆ ┃━d [0]
+┆ ┗━e [1]
+┗━c [3]
+```
+
+## The repository
+
+| | |
+| --- | --- |
+| `crates/lintree` | the Rust crate: the traits, the post-order layout, the walkers, the cursor, the printer, and trees with lengths and spans |
+| `crates/walker_traits` | `Walker`, an iterator that is given its context at each step. The walks of the crate are walkers |
+| `packages/lintree` | the TypeScript package. A walk is a generator |
+| `vectors/post_order.json` | what the Rust crate answers for a set of trees: every walk and every query |
+
+**The Rust crate is the reference.** It writes the vectors, and the TypeScript package has
+to answer the same, row for row and character for character. A change that moves an answer
+changes the vectors in the same commit.
+
+What the TypeScript package does not have: the queries by line and column of a source
+(`visual_queries`), the free list, the second segmented stack, and the combinators of
+`Walker` (a generator has its own).
+
+## Running the checks
+
+```bash
+cargo test
+```
+
+```bash
+pnpm install
+pnpm typecheck
+pnpm test
+```
+
+After a change to what a walk or a query answers, write the vectors again and commit them:
+
+```bash
+LINTREE_WRITE_VECTORS=1 cargo test -p lintree --test vectors
+```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

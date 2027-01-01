@@ -1,0 +1,10 @@
+[package]
+name = "walker_traits"
+version = "0.1.0"
+edition = "2018"
+description = "Walkers: iterators that are given their context at each step"
+license = "Apache-2.0"
+repository = "https://github.com/tagkyon/lintree"
+
+[dependencies]
+either = "1.9.0"
